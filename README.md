@@ -5,6 +5,8 @@ scripts/github.txt, or .setup/scripts/project.R instead. -->
 
 # ijapesigan/rocker
 
+Updated 2026-12-24 10:16:18 UTC.
+
 <!-- badges: start -->
 [![Make Project](https://github.com/ijapesigan/docker-rocker/actions/workflows/make.yml/badge.svg)](https://github.com/ijapesigan/docker-rocker/actions/workflows/make.yml)
 [![Docker Build and Push Rocker [multi] (Daily)](https://github.com/ijapesigan/docker-rocker/actions/workflows/docker-build-push-daily-multi-rocker.yml/badge.svg)](https://github.com/ijapesigan/docker-rocker/actions/workflows/docker-build-push-daily-multi-rocker.yml)

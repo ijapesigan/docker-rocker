@@ -1,4 +1,4 @@
-.PHONY: all release build clean cleanall cleanpkg cleanproj cleanpush cleantinytex bib bibrproject clone coverage data dependencies readme docs dotfiles aiglobal secretscan verify spec log sizecheck public ai manifest install latex lint local localforce pdf pkg pkgdown project push quarto style tinytex tinytexforce vignettes template tree upgrade
+.PHONY: all release build clean cleanall cleanpkg cleanproj cleanpush cleantinytex bib bibrproject clone coverage data dependencies readme docs dotfiles aiglobal secretscan verify status spec log fixup send share sharepull sizecheck public ai manifest install latex latexclean lint local localforce pdf pkg pkgdown project push quarto style tinytex tikz tinytexforce vignettes template tree conform upgrade
 
 push: build docs latex coverage cleanpush
 
@@ -24,6 +24,18 @@ template:
 
 tree:
 	@Rscript -e "rProject::Tree(\"${PWD}\")"
+
+# make conform [REFERENCE=<project>] [REMOTE=TRUE] [LINT=TRUE] [TESTS=TRUE] [FIX=TRUE [TOPIC=<topic>]]
+# compares the project with the standard; FIX=TRUE writes the missing files
+# and removes the strays (main.tex), then updates the log (send.sh sends it);
+# LINT=TRUE runs make lint and TESTS=TRUE runs the unit tests (findings, logs in tempdir)
+conform:
+	@echo "\n\nChecking the project against the standard...\n\n"
+	@if [ "$(FIX)" = "TRUE" ]; then \
+	Rscript -e "rProject::ConformFix(\"${PWD}\", reference = if (nzchar(\"$(REFERENCE)\")) \"$(REFERENCE)\", topic = \"$(or ${TOPIC},conform)\", remove = TRUE, lint = $(if $(filter TRUE,${LINT}),TRUE,FALSE), tests = $(if $(filter TRUE,${TESTS}),TRUE,FALSE))"; \
+	else \
+	Rscript -e "rProject::Conform(\"${PWD}\", reference = if (nzchar(\"$(REFERENCE)\")) \"$(REFERENCE)\", remote = $(if $(filter TRUE,${REMOTE}),TRUE,FALSE), lint = $(if $(filter TRUE,${LINT}),TRUE,FALSE), tests = $(if $(filter TRUE,${TESTS}),TRUE,FALSE))"; \
+	fi
 
 pkg:
 	@echo "\n\nInstalling packages...\n\n"
@@ -108,7 +120,12 @@ secretscan:
 verify:
 	@echo "\n\nVerifying the Overleaf push...\n\n"
 	@bash .setup/scripts/verify.sh || echo "\n\nWARNING: .verify was not updated (no SSH here). Run bash .setup/scripts/verify.sh on the host, then make verify again.\n\n"
-	@Rscript -e "rProject::Verify(\"${PWD}\", record = $(or ${RECORD},FALSE))"
+	@Rscript -e "rProject::Verify(\"${PWD}\", record = $(if $(filter TRUE,${RECORD}),TRUE,FALSE))"
+
+# make status SET=<type>|all PROJECTS="a b" DRIFT=1 WRITE=1 (host; gh)
+status:
+	@echo "\n\nReporting the private and public repositories...\n\n"
+	@SET="$(SET)" DRIFT="$(DRIFT)" WRITE="$(WRITE)" bash .setup/scripts/repo-status.sh $(PROJECTS)
 
 # make spec TOPIC=<topic>
 spec:
@@ -119,7 +136,31 @@ spec:
 # make log TOPIC=<topic> UPDATE=TRUE refreshes the file lists
 log:
 	@echo "\n\nWriting the change-set log...\n\n"
-	@Rscript -e "rProject::Log(\"${PWD}\", topic = \"${TOPIC}\", summary = \"${SUMMARY}\", update = $(or ${UPDATE},FALSE))"
+	@Rscript -e "rProject::Log(\"${PWD}\", topic = \"${TOPIC}\", summary = \"${SUMMARY}\", update = $(if $(filter TRUE,${UPDATE}),TRUE,FALSE))"
+
+# make fixup TOPIC=<topic> SUMMARY="<first line of the fix-up's commit message>"
+# adds a fix-up section, a pending Pushes row, and a pending index row to the topic's log
+fixup:
+	@echo "\n\nAdding a fix-up to the change-set log...\n\n"
+	@Rscript -e "rProject::FixUp(\"${PWD}\", topic = \"${TOPIC}\", summary = \"${SUMMARY}\")"
+
+# make send TOPIC=<topic> [FIXUP=TRUE] commits the log's files to the private
+# repository clone (.verify); bash .setup/scripts/send.sh pushes (on the host)
+send:
+	@echo "\n\nCommitting the change set to .verify...\n\n"
+	@Rscript -e "rProject::Send(\"${PWD}\", topic = \"${TOPIC}\", fixup = $(if $(filter TRUE,${FIXUP}),TRUE,FALSE))"
+
+# make share FILE=<stem> puts the clean copy in the share clone
+# (<work>/share/<project>); bash .setup/scripts/share.sh pushes (on the host)
+share:
+	@echo "\n\nSharing the clean copy...\n\n"
+	@Rscript -e "rProject::Share(\"${PWD}\", file = \"$(FILE)\")"
+
+# make sharepull FILE=<stem> [DONE=TRUE] writes the co-authors' edits to
+# .setup/latex/clean/<stem>-incoming/; DONE=TRUE records them as ported
+sharepull:
+	@echo "\n\nReading the share repository...\n\n"
+	@Rscript -e "rProject::SharePull(\"${PWD}\", file = \"$(FILE)\", done = $(if $(filter TRUE,${DONE}),TRUE,FALSE))"
 
 # project AI instructions: AGENTS.md, CLAUDE.md, .github/copilot-instructions.md
 ai:
@@ -139,7 +180,11 @@ dependencies:
 	@echo "\n\nBuilding dependencies...\n\n"
 	@Rscript -e "rProject::Dependencies(\"${PWD}\")"
 
-vignettes:
+tikz:
+	@echo "\n\nCompiling TikZ figures...\n\n"
+	@Rscript -e "rProject::LatexTikzCompile(\"${PWD}\")"
+
+vignettes: tikz
 	@echo "\n\nInitial build...\n\n"
 	@Rscript -e "rProject::Build(\"${PWD}\")"
 	@Rscript -e "rProject::DataAnalysis(\"${PWD}\")"
@@ -162,6 +207,13 @@ pdf:
 	@echo "\n\nCompiling latex...\n\n"
 	@Rscript -e "rProject::LatexMake(\"${PWD}\", clean = TRUE)"
 
+# make latexclean FILE=<stem>: a folder per document with tracked changes, in
+# .setup/latex/clean/ (private): the .tex with the changes accepted, its
+# figures and styles, the cited references, the PDF, and the tracked PDF
+latexclean:
+	@echo "\n\nWriting the clean LaTeX copies...\n\n"
+	@Rscript -e "rProject::LatexClean(\"${PWD}\", file = if (nzchar(\"$(FILE)\")) \"$(FILE)\")"
+
 pkgdown:
 	@echo "\n\nBuilding pkgdown website...\n\n"
 	@Rscript -e "rProject::Site(\"${PWD}\")"
@@ -180,7 +232,7 @@ docs: readme
 	@echo "\n\nBuilding CITATION.cff...\n\n"
 	@Rscript -e "rProject::CFF(\"${PWD}\")"
 
-all: lint build docs latex pkgdown quarto coverage
+all: project lint build docs latex pkgdown quarto coverage
 
 cleanall: clean cleanpush cleanpkg cleantinytex
 
@@ -198,7 +250,7 @@ localforce: project dotfiles
 	@Rscript -e "rProject::InstallLocal(all = TRUE, force = TRUE)"
 	@Rscript .setup/scripts/make-config.R ${PWD}
 
-clone:
+clone: project
 	@bash .setup/scripts/clone.sh
 
 # make all, the secret scan, then make auto (commit, push, tag); it stops at the
