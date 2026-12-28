@@ -5,7 +5,7 @@ scripts/github.txt, or .setup/scripts/project.R instead. -->
 
 # ijapesigan/rocker
 
-Updated 2026-12-27 08:06:15 UTC.
+Updated 2026-12-28 01:24:03 UTC.
 
 <!-- badges: start -->
 [![Make Project](https://github.com/ijapesigan/docker-rocker/actions/workflows/make.yml/badge.svg)](https://github.com/ijapesigan/docker-rocker/actions/workflows/make.yml)
